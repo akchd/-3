@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>디지털 한걸음 (로컬 실행기)</title>
+  <!-- Link to the index.css we created, so changes there are reflected here too! -->
+  <link rel="stylesheet" href="src/index.css">
+  
+  <!-- React and ReactDOM from Local Library -->
+  <script src="lib/react.production.min.js"></script>
+  <script src="lib/react-dom.production.min.js"></script>
+  
+  <!-- Babel for parsing JSX from Local Library -->
+  <script src="lib/babel.min.js"></script>
+
+  <!-- 에러 디버깅을 위한 글로벌 핸들러 추가 -->
+  <script>
+    window.addEventListener('error', function(e) {
+      var errDiv = document.getElementById('debug-error-panel');
+      if (!errDiv) {
+        errDiv = document.createElement('div');
+        errDiv.id = 'debug-error-panel';
+        errDiv.style.position = 'fixed';
+        errDiv.style.top = '0';
+        errDiv.style.left = '0';
+        errDiv.style.width = '100%';
+        errDiv.style.height = '100%';
+        errDiv.style.background = 'rgba(220, 38, 38, 0.98)';
+        errDiv.style.color = '#fff';
+        errDiv.style.padding = '30px';
+        errDiv.style.boxSizing = 'border-box';
+        errDiv.style.zIndex = '999999';
+        errDiv.style.overflowY = 'auto';
+        errDiv.style.fontFamily = 'monospace';
+        errDiv.style.fontSize = '16px';
+        errDiv.style.lineHeight = '1.6';
+        errDiv.innerHTML = '<h2 style="margin-top:0; color:#fff;">⚠️ 브라우저 스크립트 실행 오류 감지</h2><p>웹 애플리케이션 실행 중 아래와 같은 오류가 발생하였습니다.</p><hr style="border-color:rgba(255,255,255,0.3);" />';
+        document.body.appendChild(errDiv);
+      }
+      var msg = document.createElement('div');
+      msg.style.marginBottom = '20px';
+      msg.innerHTML = '<strong>오류 메세지:</strong> ' + e.message + '<br />' +
+                      '<strong>파일 경로:</strong> ' + e.filename + '<br />' +
+                      '<strong>줄 번호:</strong> ' + e.lineno + ':' + e.colno + '<br />';
+      if (e.error && e.error.stack) {
+        msg.innerHTML += '<pre style="background:rgba(0,0,0,0.3); padding:12px; border-radius:8px; overflow:auto; margin-top:8px;">' + e.error.stack + '</pre>';
+      }
+      errDiv.appendChild(msg);
+    });
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React application source code -->
+  <script type="text/babel">
+    /* @jsxRuntime classic */
+    /* @jsx React.createElement */
+    const { useState, useEffect } = React;
+
+    // ==========================================
+    // DATA: tutorialsData.js
+    // ==========================================
+    const TUTORIALS = {
+      kiosk: {
+        title: '키오스크 사용법 (기본)',
+        description: '무인 단말기에서 안내 가이드를 따라 음식을 직접 주문하고 결제하는 방법을 연습합니다.',
+        icon: '🍔',
+        steps: [
+          {
+            stepNumber: 1,
+            title: '화면 터치하기',
+            description: '주문을 시작하기 위해 화면 아무 곳이나 가볍게 눌러주세요.',
+            actionType: 'click_anywhere',
+            prompt: '화면을 터치해 주세요.',
+            bubbleText: '여기를 가볍게 톡! 눌러주세요.'
+          },
+          {
+            stepNumber: 2,
+            title: '메뉴 선택하기',
+            description: '원하시는 음식인 [따뜻한 아메리카노]를 눌러 장바구니에 담아보세요.',
+            actionType: 'click_target',
+            targetId: 'americano-btn',
+            prompt: '아메리카노 버튼을 눌러주세요.',
+            bubbleText: '맛있는 아메리카노를 선택해보세요.'
+          },
+          {
+            stepNumber: 3,
+            title: '주문 확인 및 결제하기',
+            description: '선택한 메뉴와 수량을 확인한 후 하단의 [주문하기] 버튼을 누릅니다.',
+            actionType: 'click_target',
+            targetId: 'order-btn',
+            prompt: '주문하기 버튼을 눌러주세요.',
+            bubbleText: '선택이 끝났다면 아래 주문 버튼을 눌러요.'
+          },
+          {
+            stepNumber: 4,
+            title: '결제 수단 선택',
+            description: '결제 방법을 선택합니다. 가장 많이 쓰이는 [신용카드]를 선택해보세요.',
+            actionType: 'click_target',
+            targetId: 'card-payment-btn',
+            prompt: '신용카드 결제 버튼을 눌러주세요.',
+            bubbleText: '결제 수단 중 카드를 골라주세요.'
+          },
+          {
+            stepNumber: 5,
+            title: '카드 투입하기',
+            description: '카드를 칩이 위로 향하게 하여 투입구에 끝까지 밀어 넣어주세요.',
+            actionType: 'click_target',
+            targetId: 'card-insert-zone',
+            prompt: 'IC 카드 투입구를 터치하여 카드를 넣어주세요.',
+            bubbleText: '투입구 그림을 눌러 카드를 넣어보세요.'
+          },
+          {
+            stepNumber: 6,
+            title: '주문 완료!',
+            description: '주문이 성공적으로 완료되었습니다! 영수증과 번호표를 챙겨가세요.',
+            actionType: 'complete',
+            prompt: '축하합니다! 주문에 성공하셨습니다.',
+            bubbleText: '참 잘하셨습니다! 이제 카드를 챙겨가세요.'
+          }
+        ]
+      },
+      kiosk_advanced: {
+        title: '키오스크 사용법 (심화)',
+        description: '안내선 없이 상단 미션에 적힌 메뉴들을 스스로 탐색하여 장바구니에 담고 결제해봅니다.',
+        icon: '🍟',
+        steps: [
+          {
+            stepNumber: 1,
+            title: '화면 터치하기',
+            description: '주문을 시작하기 위해 화면 아무 곳이나 가볍게 눌러주세요.',
+            actionType: 'click_anywhere',
+            prompt: '화면을 터치해 주세요.',
+            bubbleText: '안내선이 나오지 않습니다. 스스로 화면을 터치해 보세요!'
+          },
+          {
+            stepNumber: 2,
+            title: '미션 1: 아메리카노 담기',
+            description: '다양한 카테고리 중 커피 메뉴에서 [따뜻한 아메리카노]를 찾아 장바구니에 담아보세요.',
+            actionType: 'click_target',
+            targetId: 'americano-btn',
+            prompt: '[따뜻한 아메리카노]를 눌러 담아주세요.',
+            bubbleText: '커피 메뉴 탭이 열려있는 상태입니다. 아메리카노를 찾아 터치하세요.'
+          },
+          {
+            stepNumber: 3,
+            title: '미션 2: 디저트 주문하기',
+            description: '다음 미션은 디저트 탭을 누른 후 [치즈케이크]를 찾아 장바구니에 추가하는 것입니다.',
+            actionType: 'click_target',
+            targetId: 'cheesecake-btn',
+            prompt: '디저트 탭을 누르고 [치즈케이크]를 추가하세요.',
+            bubbleText: '상단 탭 중 [디저트] 탭을 먼저 누른 다음, 치즈케이크를 선택해야 합니다.'
+          },
+          {
+            stepNumber: 4,
+            title: '미션 3: 주문 완료하기',
+            description: '장바구니의 메뉴 목록(아메리카노, 치즈케이크)과 결제 금액을 확인하고 주문 버튼을 누르세요.',
+            actionType: 'click_target',
+            targetId: 'order-btn',
+            prompt: '[주문하기] 버튼을 터치하세요.',
+            bubbleText: '결제할 금액은 11,500원입니다. 우측 하단의 주문하기 버튼을 누르세요.'
+          },
+          {
+            stepNumber: 5,
+            title: '미션 4: 신용카드 결제',
+            description: '신용카드로 결제해 봅시다. 결제 수단 팝업에서 [신용카드] 버튼을 정확하게 터치하세요.',
+            actionType: 'click_target',
+            targetId: 'card-payment-btn',
+            prompt: '[신용카드] 버튼을 눌러 결제창으로 가세요.',
+            bubbleText: '선명하게 칠해진 신용카드 글씨 단추를 누르면 됩니다.'
+          },
+          {
+            stepNumber: 6,
+            title: '미션 5: 카드 투입 및 완료',
+            description: '카드를 투입구에 삽입하여 주문을 최종 완료해 봅니다.',
+            actionType: 'click_target',
+            targetId: 'card-insert-zone',
+            prompt: '카드 투입 아이콘이 그려진 구역을 터치하여 카드를 넣으세요.',
+            bubbleText: '마지막입니다! 아래 투입구를 톡 눌러주세요.'
+          },
+          {
+            stepNumber: 7,
+            title: '심화 주문 성공!',
+            description: '안내 가이드가 없음에도 혼자 힘으로 주문을 멋지게 해결하셨습니다!',
+            actionType: 'complete',
+            prompt: '스스로 주문하기 성공! 축하드립니다.',
+            bubbleText: '이제 매장에 가셔도 긴장하지 않고 주문하실 수 있습니다! 💚'
+          }
+        ]
+      },
+      kakaotalk: {
+        title: '카카오톡 사용법',
+        description: '친구에게 메시지를 보내고 안부를 묻는 방법을 연습합니다.',
+        icon: '💬',
+        steps: [
+          {
+            stepNumber: 1,
+            title: '친구 목록에서 선택하기',
+            description: '메시지를 보낼 대상을 선택합니다. 목록에서 [딸 김지은]을 찾아 눌러주세요.',
+            actionType: 'click_target',
+            targetId: 'friend-daughter',
+            prompt: '딸 김지은 친구를 선택해주세요.',
+            bubbleText: '대화하고 싶은 사람의 이름을 눌러요.'
+          },
+          {
+            stepNumber: 2,
+            title: '1:1 채팅방 열기',
+            description: '친구 상세 화면이 켜졌습니다. 노란색 [1:1 채팅] 버튼을 눌러주세요.',
+            actionType: 'click_target',
+            targetId: 'chat-start-btn',
+            prompt: '1:1 채팅을 시작해주세요.',
+            bubbleText: '이 노란 버튼을 누르면 대화창이 열려요.'
+          },
+          {
+            stepNumber: 3,
+            title: '글자 입력하기',
+            description: '하단의 흰색 [메시지 입력창]을 누르거나 위의 추천 문구를 눌러 직접 글자를 입력해 보세요.',
+            actionType: 'click_target',
+            targetId: 'input-box',
+            prompt: '메시지를 입력하거나 예시 문구를 선택하세요.',
+            bubbleText: '입력창에 직접 자판으로 쓰시거나 위의 빠른 칩 버튼을 터치해 보세요.'
+          },
+          {
+            stepNumber: 4,
+            title: '메시지 전송하기',
+            description: '메시지가 완성되었습니다. 입력창 우측의 노란색 [전송] 버튼을 눌러 상대방에게 보내주세요.',
+            actionType: 'click_target',
+            targetId: 'send-btn',
+            prompt: '전송 버튼을 눌러 메시지를 보내주세요.',
+            bubbleText: '보내기 버튼을 누르면 상대방에게 전달돼요.'
+          },
+          {
+            stepNumber: 5,
+            title: '메시지 전송 완료!',
+            description: '메시지가 성공적으로 발송되었습니다! 딸에게 따뜻한 답장이 올 것입니다.',
+            actionType: 'complete',
+            prompt: '메시지 전송을 완료했습니다!',
+            bubbleText: '참 잘하셨습니다! 카카오톡 보내기 성공입니다.'
+          }
+        ]
+      },
+      ai_assistant: {
+        title: 'AI 활용법',
+        description: '인공지능 비서의 한계를 이해하고 유용하게 활용하는 똑똑한 비서 사용법을 배웁니다.',
+        icon: '🤖',
+        steps: [
+          {
+            stepNumber: 1,
+            title: '마이크 버튼 누르기',
+            description: '말로 편하게 물어볼 수 있도록 마이크 그림이 그려진 [말하기] 버튼을 누릅니다.',
+            actionType: 'click_target',
+            targetId: 'mic-btn',
+            prompt: '마이크 버튼을 터치해주세요.',
+            bubbleText: '마이크 버튼을 누르면 목소리를 들을 준비를 해요.'
+          },
+          {
+            stepNumber: 2,
+            title: '질문 선택하기',
+            description: '준비된 유용한 질문 중에서 [오늘 날씨 어때?] 카드를 눌러보세요.',
+            actionType: 'click_target',
+            targetId: 'question-weather',
+            prompt: '질문 카드를 터치해주세요.',
+            bubbleText: '자주 묻는 질문을 누르면 편리해요.'
+          },
+          {
+            stepNumber: 3,
+            title: '중요: AI 답변 검증하기',
+            description: '인공지능의 답변은 항상 100% 진실은 아닙니다. 중요한 내용은 신뢰할 수 있는 매체를 통해 검증해야 합니다.',
+            actionType: 'click_target',
+            targetId: 'ai-limit-confirm-btn',
+            prompt: '화면의 AI 한계 안내를 읽으신 뒤 하단의 [확인했습니다]를 눌러주세요.',
+            bubbleText: 'AI가 거짓 정보를 마치 진짜인 것처럼 답변할 수 있다는 사실을 꼭 명심하세요!'
+          },
+          {
+            stepNumber: 4,
+            title: 'AI 답변 확인하기',
+            description: '인공지능 비서가 알려준 답변을 꼼꼼하게 읽어보고, 한 번 더 사실을 대조해 봅니다.',
+            actionType: 'click_target',
+            targetId: 'next-btn-step',
+            prompt: '답변을 확인하신 후 하단의 [다음]을 눌러주세요.',
+            bubbleText: '비서가 알려준 내용을 차분하게 읽어보세요.'
+          },
+          {
+            stepNumber: 5,
+            title: 'AI 교육 완료 및 심화 체험',
+            description: 'AI 비서 사용 기본 교육이 끝났습니다. 이제 다양한 심화 활용 카드를 통해 체험해 보세요!',
+            actionType: 'complete',
+            prompt: 'AI 비서 사용 교육이 완료되었습니다.',
+            bubbleText: '대단하십니다! 이제 똑똑하고 안전하게 AI를 활용할 준비가 되었습니다.'
+          }
+        ]
+      },
+      finance: {
+        title: '모바일 금융 사용법',
+        description: '은행에 가지 않고 휴대폰으로 안전하고 간편하게 돈을 보내는 방법을 배웁니다.',
+        icon: '💳',
+        steps: [
+          {
+            stepNumber: 1,
+            title: '은행 앱 켜고 송금 누르기',
+            description: '안전한 거래를 위해 주 화면에서 큰 글씨로 써진 [송금하기] 버튼을 눌러주세요.',
+            actionType: 'click_target',
+            targetId: 'transfer-main-btn',
+            prompt: '송금하기 버튼을 눌러주세요.',
+            bubbleText: '돈을 보내기 위해 이 파란 버튼을 눌러요.'
+          },
+          {
+            stepNumber: 2,
+            title: '은행 선택하기',
+            description: '보낼 은행을 선택합니다. 가장 친숙한 [한국은행] 마크를 눌러주세요.',
+            actionType: 'click_target',
+            targetId: 'bank-korea',
+            prompt: '한국은행을 선택해주세요.',
+            bubbleText: '돈을 받을 분의 은행 이름 목록에서 선택해요.'
+          },
+          {
+            stepNumber: 3,
+            title: '계좌번호 입력하기',
+            description: '계좌번호를 입력하기 위해 [계좌번호 입력칸]을 터치해주세요.',
+            actionType: 'click_target',
+            targetId: 'account-input',
+            prompt: '입력칸을 터치해주세요.',
+            bubbleText: '여기를 누르면 번호판이 나타나요.'
+          },
+          {
+            stepNumber: 4,
+            title: '보낼 금액 입력하기',
+            description: '용돈 [50,000원]을 입력하기 위해 하단의 숫자 버튼 중 [5만원] 단축 버튼을 터치해주세요.',
+            actionType: 'click_target',
+            targetId: 'amount-50k',
+            prompt: '5만원 버튼을 터치해주세요.',
+            bubbleText: '자주 쓰이는 단위 금액 단추를 누르면 쉬워요.'
+          },
+          {
+            stepNumber: 5,
+            title: '보안 비밀번호 입력',
+            description: '마지막으로 안전한 거래 확인을 위해 비밀번호 [1234] 중 첫 번째 숫자인 [1]을 눌러보세요.',
+            actionType: 'click_target',
+            targetId: 'keypad-1',
+            prompt: '비밀번호 첫째 자리 숫자 1을 누르세요.',
+            bubbleText: '안전을 위해 비밀번호를 조심스럽게 입력합니다.'
+          },
+          {
+            stepNumber: 6,
+            title: '송금 완료!',
+            description: '안전하게 송금이 완료되었습니다. 상세 영수증 정보와 잔액이 화면에 표시됩니다.',
+            actionType: 'complete',
+            prompt: '안전한 모바일 송금 성공!',
+            bubbleText: '정말 대단하세요! 모바일 은행 업무를 마쳤습니다.'
+          }
+        ]
+      }
+    };
+
+    // ==========================================
+    // COMPONENTS
+    // ==========================================
+
+    // Header.jsx
+    function Header({ currentScreen, onBack, audioEnabled, toggleAudio }) {
+      const isHome = currentScreen === 'home';
+      return (
+        <header className="app-header">
+          <div className="header-top">
+            {!isHome && (
+              <button className="back-button" onClick={onBack} aria-label="이전 화면으로 가기">
+                ◀ 뒤로
+              </button>
+            )}
+            <h1 className="logo-text">디지털 한걸음</h1>
+            <button 
+              className={`audio-toggle ${audioEnabled ? 'active' : ''}`} 
+              onClick={toggleAudio}
+              aria-label="음성 안내 설정 토글"
+            >
+              {audioEnabled ? '🔊 음성ON' : '🔇 음성OFF'}
+            </button>
+          </div>
+          {isHome && (
+            <div className="welcome-banner">
+              <p className="welcome-tag">반갑습니다! 어르신</p>
+              <h2 className="welcome-text">오늘도 디지털 세상과<br />한 걸음 더 가까이! 💛</h2>
+            </div>
+          )}
+        </header>
+      );
+    }
+
+    // BottomNavigation.jsx
+    function BottomNavigation({ currentTab, setTab, onGoHome }) {
+      const tabs = [
+        { id: 'home', label: '홈', icon: '🏠' },
+        { id: 'history', label: '학습기록', icon: '📈' },
+        { id: 'help', label: '도움말', icon: '❓' }
+      ];
+      const handleTabClick = (tabId) => {
+        if (tabId === 'home') onGoHome();
+        else setTab(tabId);
+      };
+      return (
+        <nav className="bottom-nav">
+          {tabs.map((tab) => {
+            const isActive = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => handleTabClick(tab.id)}
+                aria-selected={isActive}
+              >
+                <span className="nav-icon">{tab.icon}</span>
+                <span className="nav-label">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      );
+    }
+
+    // Button.jsx
+    function Button({ children, onClick, variant = 'primary', size = 'large', disabled = false, className = '', id }) {
+      return (
+        <button
+          id={id}
+          className={`senior-btn btn-${variant} btn-${size} ${className}`}
+          onClick={onClick}
+          disabled={disabled}
+        >
+          {children}
+        </button>
+      );
+    }
+
+    // ProgressBar.jsx
+    function ProgressBar({ currentStep, totalSteps }) {
+      const percentage = totalSteps > 0 ? (currentStep / totalSteps) * 100 : 0;
+      return (
+        <div className="progress-container">
+          <div className="progress-info">
+            <span className="progress-text">
+              전체 <strong>{totalSteps}단계</strong> 중 <strong>{currentStep}단계</strong> 진행 중
+            </span>
+            <span className="progress-percentage">
+              {Math.round(percentage)}% 완료
+            </span>
+          </div>
+          <div className="progress-bar-track">
+            <div className="progress-bar-fill" style={{ width: `${percentage}%` }}></div>
+          </div>
+          <div className="progress-steps-dots">
+            {Array.from({ length: totalSteps }, (_, index) => {
+              const stepNum = index + 1;
+              let dotClass = 'step-dot';
+              if (stepNum < currentStep) dotClass += ' completed';
+              else if (stepNum === currentStep) dotClass += ' active';
+              return (
+                <div key={stepNum} className={dotClass}>{stepNum}</div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // SCREENS
+    // ==========================================
+
+    // HomeScreen.jsx
+    function HomeScreen({ onStartTutorial }) {
+      const categories = [
+        { id: 'kiosk', ...TUTORIALS.kiosk, color: 'card-kiosk' },
+        { id: 'kakaotalk', ...TUTORIALS.kakaotalk, color: 'card-kakao' },
+        { id: 'ai_assistant', ...TUTORIALS.ai_assistant, color: 'card-ai' },
+        { id: 'finance', ...TUTORIALS.finance, color: 'card-finance' }
+      ];
+      return (
+        <div className="screen-container home-screen">
+          <div className="guide-box">
+            <span className="guide-icon">💡</span>
+            <p className="guide-text">아래에서 배우고 싶은 기기 사용법을 골라 눌러주세요.</p>
+          </div>
+          <div className="menu-grid">
+            {categories.map((cat) => (
+              <div key={cat.id} className={`menu-card ${cat.color}`}>
+                <div className="card-header-info">
+                  <span className="card-icon">{cat.icon}</span>
+                  <div className="card-titles">
+                    <h3 className="card-title">{cat.title}</h3>
+                    <p className="card-desc">{cat.description}</p>
+                  </div>
+                </div>
+                {cat.id === 'kiosk' ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+                    <Button variant="primary" onClick={() => onStartTutorial('kiosk')}>
+                      기본 학습 시작하기 ➔
+                    </Button>
+                    <Button variant="secondary" onClick={() => onStartTutorial('kiosk_advanced')}>
+                      🍟 심화 학습 시작하기 ➔
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="primary" onClick={() => onStartTutorial(cat.id)}>
+                    학습 시작하기 ➔
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="home-footer-tip">
+            <p>※ 어렵거나 모르는 부분이 있을 때는 하단의 [도움말] 탭을 누르면 사용법을 볼 수 있어요!</p>
+          </div>
+        </div>
+      );
+    }
+
+    // HistoryScreen.jsx
+    function HistoryScreen({ onStartTutorial }) {
+      const [history, setHistory] = useState([]);
+      useEffect(() => {
+        const storedHistory = localStorage.getItem('digital_step_history');
+        if (storedHistory) {
+          try {
+            setHistory(JSON.parse(storedHistory));
+          } catch (e) {
+            console.error(e);
+          }
+        } else {
+          const mockHistory = [
+            { id: 'kiosk', title: '키오스크 사용법', icon: '🍔', date: '2026-06-12', status: 'completed' },
+            { id: 'kakaotalk', title: '카카오톡 사용법', icon: '💬', date: '2026-06-14', status: 'completed' }
+          ];
+          setHistory(mockHistory);
+          localStorage.setItem('digital_step_history', JSON.stringify(mockHistory));
+        }
+      }, []);
+
+      const completedCount = history.filter(item => item.status === 'completed').length;
+      
+      const getKoreanDate = (dateStr) => {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+      };
+
+      const handleClearHistory = () => {
+        if (window.confirm('기록을 모두 지우시겠습니까? 처음부터 다시 도전하실 수 있습니다.')) {
+          localStorage.removeItem('digital_step_history');
+          setHistory([]);
+        }
+      };
+
+      return (
+        <div className="screen-container history-screen">
+          <div className="summary-card">
+            <h3 className="summary-title">나의 배움 저금통 🏆</h3>
+            <p className="summary-count">
+              지금까지 총 <strong>{completedCount}개</strong>의 디지털 산을 넘었어요!
+            </p>
+            <div className="summary-progress-bg">
+              <div className="summary-progress-bar" style={{ width: `${Math.min((completedCount / 4) * 100, 100)}%` }}></div>
+            </div>
+            <p className="summary-cheer">정말 잘하고 계십니다! 앞으로도 차근차근 나아가요.</p>
+          </div>
+          <div className="history-list-section">
+            <h4 className="section-title">학습 완료한 기록</h4>
+            {history.length === 0 ? (
+              <div className="empty-history">
+                <span className="empty-icon">🌱</span>
+                <p>아직 완료한 학습이 없네요.<br />홈 화면에서 첫 공부를 시작해보세요!</p>
+              </div>
+            ) : (
+              <div className="history-list">
+                {history.map((item, idx) => (
+                  <div key={`${item.id}-${idx}`} className="history-item-card">
+                    <div className="history-item-info">
+                      <span className="item-icon">{item.icon}</span>
+                      <div>
+                        <h5 className="item-title">{item.title}</h5>
+                        <p className="item-date">{getKoreanDate(item.date)} 배움 완료</p>
+                      </div>
+                    </div>
+                    <div className="history-item-actions">
+                      <span className="badge-completed">완료 💚</span>
+                      <button className="relearn-btn" onClick={() => onStartTutorial(item.id)}>
+                        다시 하기 ↺
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {history.length > 0 && (
+            <button className="clear-history-btn" onClick={handleClearHistory}>
+              🗑️ 전체 기록 초기화
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // HelpScreen.jsx
+    function HelpScreen() {
+      const [openFaq, setOpenFaq] = useState(null);
+      const faqs = [
+        {
+          question: '❓ 화면 글씨를 더 크게 볼 수는 없나요?',
+          answer: '저희 앱은 어르신들이 읽기 편하도록 기본적으로 아주 큰 글씨로 제작되었습니다. 스마트폰 기기 자체 설정의 [디스플레이] ➔ [글자 크기] 메뉴를 이용하시면 폰 전체의 글씨를 더 키울 수 있습니다.'
+        },
+        {
+          question: '❓ 연습을 하다가 터치가 잘 안 되는 것 같아요.',
+          answer: '스마트폰 화면은 손가락 끝 지문 부분으로 가볍고 넓게 톡 두드려 주셔야 인식이 잘 됩니다. 손톱으로 누르거나 너무 꾹 오랫동안 누르고 있으면 인식이 안 될 수 있으니 주의해 주세요.'
+        },
+        {
+          question: '❓ 실수로 잘못 눌렀을 때는 어떻게 하나요?',
+          answer: '모든 교육 화면에는 왼쪽 위에 [◀ 뒤로] 버튼과 하단에 [이전] 버튼이 있습니다. 이 버튼들을 누르면 바로 앞 단계로 돌아가서 다시 연습해 볼 수 있습니다.'
+        },
+        {
+          question: '❓ 모바일 금융을 연습할 때 진짜 돈이 나가나요?',
+          answer: '아닙니다! 본 앱에서 제공하는 모든 화면은 교육용 가상 시뮬레이션입니다. 실제 은행망과 연결되어 있지 않으므로 안심하고 마음껏 눌러보셔도 돈이 빠져나가지 않습니다.'
+        }
+      ];
+      const toggleFaq = (index) => {
+        setOpenFaq(openFaq === index ? null : index);
+      };
+      return (
+        <div className="screen-container help-screen">
+          <div className="help-intro">
+            <h3>도움이 필요하신가요? 🙋‍♂️</h3>
+            <p>자주 물어보시는 질문들을 모아두었어요. 궁금한 질문을 누르면 답변이 나타납니다.</p>
+          </div>
+          <div className="faq-section">
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={idx} className={`faq-card ${isOpen ? 'open' : ''}`}>
+                  <button className="faq-question" onClick={() => toggleFaq(idx)}>
+                    <span className="q-text">{faq.question}</span>
+                    <span className="faq-arrow">{isOpen ? '▲' : '▼'}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="faq-answer">
+                      <p>{faq.answer}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="future-extensions">
+            <h4 className="extension-title">준비 중인 기능 (추후 연결 예정)</h4>
+            <div className="extension-buttons">
+              <div className="ext-card">
+                <h5>📞 전화 도움 받기</h5>
+                <p>전담 상담사나 고객센터로 바로 전화를 걸어 말로 물어볼 수 있게 연결해 드립니다.</p>
+                <Button variant="secondary" size="medium" disabled={true}>
+                  고객센터 전화하기 (준비중)
+                </Button>
+              </div>
+              <div className="ext-card">
+                <h5>👨‍👩‍👧‍👦 가족/보호자 연동</h5>
+                <p>자녀분들의 스마트폰과 연동하여, 자녀가 화면을 같이 보며 설명해 주는 기능입니다.</p>
+                <Button variant="secondary" size="medium" disabled={true}>
+                  자녀 연결 설정하기 (준비중)
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="app-info-footer">
+            <p>앱 버전: v1.0.0 (가칭 - 디지털 한걸음)</p>
+            <p>© 2026 디지털 한걸음 프로젝트. 어르신들의 더 나은 디지털 삶을 응원합니다.</p>
+          </div>
+        </div>
+      );
+    }
+
+    // TutorialScreen.jsx
+    const KAKAO_PROMPTS = [
+      "오늘 날씨 좋네 ☀️",
+      "밥은 드셨나요? 🍚",
+      "언제 오시나요? 🏠",
+      "오늘도 화이팅! 💪"
+    ];
+
+    const AI_EXPERIENCES = [
+      {
+        id: 'news_summary',
+        title: '📰 오늘의 주요 뉴스 요약',
+        prompt: '오늘의 주요 뉴스를 간략하게 요약해줘',
+        answer: '오늘의 주요 뉴스 요약:\n1. [날씨] 내일부터 찬바람이 불며 전국 대부분 지역 일교차 급격히 증가\n2. [복지] 어르신 무료 교통카드 발급 절차 전국 읍면동 행정복지센터로 간소화\n3. [건강] 가을철 충분한 수분 섭취와 실내 적정 습도 유지가 호흡기 감기 예방의 핵심'
+      },
+      {
+        id: 'translation',
+        title: '🌐 영어 문장 번역하기',
+        prompt: '"사랑합니다"를 영어로 번역해줘',
+        answer: '"사랑합니다"를 영어로 번역하면 "I love you"가 가장 널리 쓰입니다.\n\n💡 한층 더 소중함을 표현할 때는:\n- "I cherish you" (당신을 매우 소중히 여깁니다)\n- "I love you with all my heart" (온 마음을 다해 사랑합니다)'
+      },
+      {
+        id: 'meal_recommend',
+        title: '📅 가을 맞춤 하루 식단 추천',
+        prompt: '가을철 건강을 챙길 수 있는 소화 잘 되는 하루 삼시세끼 식단을 짜줘',
+        answer: '가을철 어르신 맞춤 활력 식단 추천:\n\n- 아침: 소화가 잘되는 따뜻한 현미죽과 부드러운 달걀찜\n- 점심: 고단백 두부조림, 시금치나물, 잘 구운 조기구이\n- 저녁: 맑은 소고기무국, 브로콜리 데침, 단호박 샐러드\n\n💡 식사 전후 따뜻한 보리차를 한 컵 드시면 위장 건강에 아주 좋습니다.'
+      },
+      {
+        id: 'letter_helper',
+        title: '✉️ 가족 안부 문자 대필',
+        prompt: '딸에게 보낼 따뜻하고 예쁜 주말 안부 문자 하나 작성해줘',
+        answer: '딸에게 보내는 주말 안부 문자 예시입니다:\n\n"사랑하는 우리 지은아, 한 주 동안 고생 많았지? 날씨가 제법 쌀쌀해졌으니 출퇴근길에 겉옷 따뜻하게 챙겨 입고 다니려무나. 주말에는 맛있는 것도 먹고 편안히 쉬어라. 엄마가 언제나 너를 응원하고 사랑한단다. ❤️"'
+      },
+      {
+        id: 'life_info',
+        title: '📖 목감기에 좋은 도라지차 정보',
+        prompt: '목이 칼칼할 때 좋은 도라지차 끓이는 법 알려줘',
+        answer: '목감기 통증 완화에 좋은 도라지차 끓이는 법:\n\n1. 깨끗이 씻은 약도라지 30g과 대추 5~6알을 준비합니다.\n2. 물 1.5리터를 붓고 센 불에서 끓이다가, 끓기 시작하면 약불로 줄입니다.\n3. 물의 양이 반으로 줄어들 때까지 뭉근하게 우려냅니다.\n\n💡 쓴맛이 부담스러우시면 드실 때 따뜻한 물에 꿀을 반 스푼 타서 드세요.'
+      }
+    ];
+
+    function TutorialScreen({ tutorialId, onComplete, audioEnabled }) {
+      const tutorial = TUTORIALS[tutorialId];
+      const [currentStepIdx, setCurrentStepIdx] = useState(0);
+      const [stepSuccess, setStepSuccess] = useState(false);
+      const [kakaoInputValue, setKakaoInputValue] = useState('');
+      const [kakaoChatList, setKakaoChatList] = useState([]);
+      const [financeAccount, setFinanceAccount] = useState('');
+      const [financeAmount, setFinanceAmount] = useState('');
+      const [financePasswordLength, setFinancePasswordLength] = useState(0);
+      const [kioskCart, setKioskCart] = useState([]);
+      const [kioskTotal, setKioskTotal] = useState(0);
+      const [insertedCard, setInsertedCard] = useState(false);
+      const [aiHistory, setAiHistory] = useState([]);
+      const [isListening, setIsListening] = useState(false);
+      const [kioskTab, setKioskTab] = useState('coffee');
+      const [kioskFeedback, setKioskFeedback] = useState('');
+
+      const steps = tutorial.steps;
+      const currentStep = steps[currentStepIdx];
+      const totalSteps = steps.length;
+
+      const playSound = (type) => {
+        try {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const oscillator = audioCtx.createOscillator();
+          const gainNode = audioCtx.createGain();
+          oscillator.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          if (type === 'success') {
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            oscillator.start();
+            oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.12);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime + 0.12);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+            oscillator.stop(audioCtx.currentTime + 0.4);
+          } else if (type === 'fail') {
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(120, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.25);
+          }
+        } catch (e) {
+          console.warn("Audio Context blocked", e);
+        }
+      };
+
+      const speakText = (text) => {
+        if (audioEnabled && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'ko-KR';
+          utterance.rate = 0.85;
+          window.speechSynthesis.speak(utterance);
+        }
+      };
+
+      useEffect(() => {
+        setStepSuccess(false);
+        setKioskFeedback('');
+        const scrollContainer = document.querySelector('.screen-scroll-area');
+        if (scrollContainer) scrollContainer.scrollTop = 0;
+        if (currentStep.actionType === 'complete') {
+          setStepSuccess(true);
+          saveProgress();
+        }
+        const ttsText = `${currentStep.title}. ${currentStep.description} ${currentStep.prompt}`;
+        const timer = setTimeout(() => speakText(ttsText), 300);
+        return () => clearTimeout(timer);
+      }, [currentStepIdx, tutorialId]);
+
+      const handleReplayInstruction = () => {
+        speakText(`${currentStep.title}. ${currentStep.description} ${currentStep.prompt}`);
+      };
+
+      const saveProgress = () => {
+        const storedHistory = localStorage.getItem('digital_step_history') || '[]';
+        try {
+          const historyArr = JSON.parse(storedHistory);
+          const filtered = historyArr.filter(item => item.id !== tutorialId);
+          localStorage.setItem('digital_step_history', JSON.stringify([...filtered, {
+            id: tutorialId,
+            title: tutorial.title,
+            icon: tutorial.icon,
+            date: new Date().toISOString().split('T')[0],
+            status: 'completed'
+          }]));
+        } catch (e) { console.error(e); }
+      };
+
+      const handleNextStep = () => {
+        if (currentStepIdx < totalSteps - 1) setCurrentStepIdx(prev => prev + 1);
+        else onComplete();
+      };
+
+      const handlePrevStep = () => {
+        if (currentStepIdx > 0) setCurrentStepIdx(prev => prev - 1);
+      };
+
+      const handleAiExperience = (exp) => {
+        playSound('success');
+        setAiHistory([
+          { type: 'user', text: exp.prompt },
+          { type: 'ai', text: exp.answer }
+        ]);
+        speakText(exp.answer);
+      };
+
+      const handleSimulatorInteraction = (clickedId) => {
+        if (stepSuccess) return;
+        const targetId = currentStep.targetId;
+
+        if (currentStep.actionType === 'click_anywhere') {
+          playSound('success');
+          setStepSuccess(true);
+          setTimeout(() => handleNextStep(), 800);
+          return;
+        }
+
+        if (clickedId === targetId) {
+          playSound('success');
+          setStepSuccess(true);
+          setKioskFeedback('');
+
+          if (tutorialId === 'kiosk') {
+            if (clickedId === 'americano-btn') {
+              setKioskCart([{ name: '아메리카노', price: 5000, count: 1 }]);
+              setKioskTotal(5000);
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'order-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'card-payment-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'card-insert-zone') {
+              setInsertedCard(true);
+              setTimeout(() => handleNextStep(), 1500);
+            }
+          } else if (tutorialId === 'kiosk_advanced') {
+            if (clickedId === 'americano-btn') {
+              setKioskCart([{ name: '아메리카노', price: 5000, count: 1 }]);
+              setKioskTotal(5000);
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'cheesecake-btn') {
+              setKioskCart([
+                { name: '아메리카노', price: 5000, count: 1 },
+                { name: '뉴욕 치즈케이크', price: 6500, count: 1 }
+              ]);
+              setKioskTotal(11500);
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'order-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'card-payment-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'card-insert-zone') {
+              setInsertedCard(true);
+              setTimeout(() => handleNextStep(), 1500);
+            }
+          } else if (tutorialId === 'kakaotalk') {
+            if (clickedId === 'friend-daughter') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'chat-start-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'input-box') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'send-btn') {
+              const actualText = kakaoInputValue.trim() || '안녕하세요 😊';
+              setKakaoChatList([{ sender: 'me', text: actualText }]);
+              let responseText = '네 엄마! 저도 항상 응원하고 사랑해요 ❤️';
+              if (actualText.includes('날씨')) responseText = '진짜요! 날씨 너무 화창해서 저도 나가고 싶어요 ☀️';
+              else if (actualText.includes('밥') || actualText.includes('먹')) responseText = '방금 먹었어요! 엄마도 제때 꼭 챙겨드셔야 해요 🍚';
+              else if (actualText.includes('언제') || actualText.includes('오')) responseText = '퇴근하고 바로 갈게요! 7시쯤 도착해요 🏠';
+              setTimeout(() => {
+                setKakaoChatList(prev => [...prev, { sender: 'daughter', text: responseText }]);
+                speakText(`딸에게서 답장이 왔습니다. ${responseText}`);
+              }, 1500);
+              setTimeout(() => handleNextStep(), 3500);
+            }
+          } else if (tutorialId === 'ai_assistant') {
+            if (clickedId === 'mic-btn') {
+              setIsListening(true);
+              setTimeout(() => setIsListening(false), 2000);
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'question-weather') {
+              setAiHistory([
+                { type: 'user', text: '오늘 날씨 어때? ☀️' },
+                { type: 'ai', text: '오늘 서울은 맑고 기온은 24도입니다! 바람이 시원하니 낮에 가벼운 산책을 추천해 드려요. 저녁에는 쌀쌀하니 얇은 가디건을 챙기시면 좋습니다. 🧥' }
+              ]);
+              setTimeout(() => handleNextStep(), 3000);
+            } else if (clickedId === 'ai-limit-confirm-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'next-btn-step') {
+              setTimeout(() => handleNextStep(), 1200);
+            }
+          } else if (tutorialId === 'finance') {
+            if (clickedId === 'transfer-main-btn') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'bank-korea') {
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'account-input') {
+              setFinanceAccount('한국은행 110-345-6789 (딸 김지은)');
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'amount-50k') {
+              setFinanceAmount('50,000');
+              setTimeout(() => handleNextStep(), 1200);
+            } else if (clickedId === 'keypad-1') {
+              setFinancePasswordLength(4);
+              setTimeout(() => handleNextStep(), 1200);
+            }
+          }
+        } else {
+          playSound('fail');
+          if (tutorialId === 'kiosk_advanced') {
+            if (currentStepIdx === 1) setKioskFeedback('커피 탭에서 [따뜻한 아메리카노] 단추를 터치해 주세요.');
+            else if (currentStepIdx === 2) {
+              if (kioskTab !== 'dessert') setKioskFeedback('상단에서 [디저트] 분류 탭을 먼저 눌러 이동해 주세요.');
+              else setKioskFeedback('디저트 분류에서 [뉴욕 치즈케이크]를 터치해 주세요.');
+            } else if (currentStepIdx === 3) setKioskFeedback('우측 하단의 주황색 [주문하기] 단추를 터치해 주세요.');
+            else if (currentStepIdx === 4) setKioskFeedback('결제 수단 중 파란 테두리의 [💳 신용카드]를 눌러주세요.');
+            else if (currentStepIdx === 5) setKioskFeedback('점선으로 표시된 [카드 투입구]를 가볍게 눌러 카드를 넣어주세요.');
+          }
+        }
+      };
+
+      const isKiosk = tutorialId === 'kiosk' || tutorialId === 'kiosk_advanced';
+      const isAdvanced = tutorialId === 'kiosk_advanced';
+      const completeStepIdx = isAdvanced ? 6 : 5;
+
+      return (
+        <div className="screen-container tutorial-screen">
+          <div className="tutorial-info-card">
+            <div className="tutorial-title-bar">
+              <span className="tut-icon">{tutorial.icon}</span>
+              <h2 className="tut-title">{tutorial.title}</h2>
+            </div>
+            <ProgressBar currentStep={currentStepIdx + 1} totalSteps={totalSteps} />
+          </div>
+
+          <div className="instruction-box" key={currentStepIdx}>
+            <div className="instruction-header">
+              <span className="stage-badge">{currentStepIdx + 1}단계 미션</span>
+              <h3 className="stage-title">{currentStep.title}</h3>
+            </div>
+            <p className="stage-desc">{currentStep.description}</p>
+            <div className="instruction-prompt-box">
+              <span className="prompt-bell">🔔</span>
+              <p className="stage-prompt"><strong>{currentStep.prompt}</strong></p>
+            </div>
+            <div className="bubble-assistant">
+              <div className="assistant-mascot">🙋‍♂️</div>
+              <div className="assistant-bubble-chat">
+                <p className="bubble-text">{kioskFeedback || currentStep.bubbleText}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="simulator-container-wrapper">
+            <h4 className="sim-title-tag">⬇️ 아래 화면에서 연습해 보세요 ⬇️</h4>
+            <div className="simulator-canvas">
+
+              {/* ── 1. 키오스크 (기본 + 심화) ── */}
+              {isKiosk && (
+                <div className="kiosk-frame">
+                  <div className="kiosk-header">☕ 미소 커피 (무인 주문기)</div>
+                  <div className="kiosk-screen-content">
+                    {currentStepIdx === 0 && (
+                      <div className="kiosk-welcome-tap" onClick={() => handleSimulatorInteraction('click_anywhere')}>
+                        <div className="welcome-icon-ring">☕</div>
+                        <h2>주문하시려면<br /><span className="highlight-text">화면을 터치</span>해 주세요</h2>
+                        <p className="touch-prompt-blink">💡 여기를 누르세요</p>
+                      </div>
+                    )}
+                    {currentStepIdx >= 1 && currentStepIdx <= (isAdvanced ? 2 : 2) && (
+                      <div className="kiosk-main-order">
+                        <div className="kiosk-category-tabs">
+                          <span className={`tab ${kioskTab === 'coffee' ? 'active' : ''}`} onClick={() => setKioskTab('coffee')}>커피(명작)</span>
+                          <span className={`tab ${kioskTab === 'tea' ? 'active' : ''}`} onClick={() => setKioskTab('tea')}>전통차</span>
+                          <span className={`tab ${kioskTab === 'dessert' ? 'active' : ''}`} onClick={() => setKioskTab('dessert')}>디저트</span>
+                        </div>
+                        <div className="kiosk-menu-grid">
+                          {kioskTab === 'coffee' && (
+                            <>
+                              <div id="americano-btn" className={`kiosk-menu-item ${currentStep.targetId === 'americano-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('americano-btn')}>
+                                <span className="menu-emoji">☕</span>
+                                <span className="menu-name">따뜻한 아메리카노</span>
+                                <span className="menu-price">5,000원</span>
+                              </div>
+                              <div className="kiosk-menu-item inactive-item" onClick={() => handleSimulatorInteraction('latte-btn')}>
+                                <span className="menu-emoji">🥛</span>
+                                <span className="menu-name">부드러운 카페라떼</span>
+                                <span className="menu-price">5,500원</span>
+                              </div>
+                            </>
+                          )}
+                          {kioskTab === 'tea' && (
+                            <>
+                              <div className="kiosk-menu-item inactive-item" onClick={() => handleSimulatorInteraction('yuzu-btn')}>
+                                <span className="menu-emoji">🍋</span>
+                                <span className="menu-name">달콤한 유자차</span>
+                                <span className="menu-price">5,000원</span>
+                              </div>
+                              <div className="kiosk-menu-item inactive-item" onClick={() => handleSimulatorInteraction('greentea-btn')}>
+                                <span className="menu-emoji">🍵</span>
+                                <span className="menu-name">유기농 녹차</span>
+                                <span className="menu-price">4,500원</span>
+                              </div>
+                            </>
+                          )}
+                          {kioskTab === 'dessert' && (
+                            <>
+                              <div id="cheesecake-btn" className={`kiosk-menu-item ${currentStep.targetId === 'cheesecake-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('cheesecake-btn')}>
+                                <span className="menu-emoji">🍰</span>
+                                <span className="menu-name">뉴욕 치즈케이크</span>
+                                <span className="menu-price">6,500원</span>
+                              </div>
+                              <div className="kiosk-menu-item inactive-item" onClick={() => handleSimulatorInteraction('brownie-btn')}>
+                                <span className="menu-emoji">🍫</span>
+                                <span className="menu-name">초코 브라우니</span>
+                                <span className="menu-price">6,000원</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        <div className="kiosk-cart-box">
+                          <h4>선택된 바구니</h4>
+                          {kioskCart.length === 0
+                            ? <p className="empty-cart-text">선택된 음료가 없습니다.</p>
+                            : <div className="cart-list">{kioskCart.map((item, idx) => (
+                                <div className="cart-item" key={idx}>
+                                  <span>{item.name} x {item.count}</span>
+                                  <span>{(item.price * item.count).toLocaleString()}원</span>
+                                </div>
+                              ))}</div>
+                          }
+                          <div className="cart-total-section">
+                            <span className="total-label">결제금액: {kioskTotal.toLocaleString()}원</span>
+                            <button id="order-btn" className={`kiosk-payment-btn ${currentStep.targetId === 'order-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('order-btn')}>주문하기</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx === (isAdvanced ? 3 : 2) && (
+                      <div className="kiosk-main-order">
+                        <div className="kiosk-category-tabs">
+                          <span className="tab active">커피(명작)</span>
+                          <span className="tab">전통차</span>
+                          <span className="tab">디저트</span>
+                        </div>
+                        <div className="kiosk-menu-grid">
+                          <div className="kiosk-menu-item inactive-item"><span className="menu-emoji">☕</span><span className="menu-name">따뜻한 아메리카노</span><span className="menu-price">5,000원</span></div>
+                          <div className="kiosk-menu-item inactive-item"><span className="menu-emoji">🥛</span><span className="menu-name">부드러운 카페라떼</span><span className="menu-price">5,500원</span></div>
+                        </div>
+                        <div className="kiosk-cart-box">
+                          <h4>선택된 바구니</h4>
+                          <div className="cart-list">{kioskCart.map((item, idx) => (
+                            <div className="cart-item" key={idx}>
+                              <span>{item.name} x {item.count}</span>
+                              <span>{(item.price * item.count).toLocaleString()}원</span>
+                            </div>
+                          ))}</div>
+                          <div className="cart-total-section">
+                            <span className="total-label">결제금액: {kioskTotal.toLocaleString()}원</span>
+                            <button id="order-btn" className={`kiosk-payment-btn ${currentStep.targetId === 'order-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('order-btn')}>주문하기</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx === (isAdvanced ? 4 : 3) && (
+                      <div className="kiosk-popup-overlay">
+                        <div className="kiosk-popup">
+                          <h3>주문 결제 선택</h3>
+                          <p>결제할 금액은 <strong>{kioskTotal.toLocaleString()}원</strong> 입니다.</p>
+                          <div className="payment-options">
+                            <button id="card-payment-btn" className={`pay-btn card-option ${currentStep.targetId === 'card-payment-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('card-payment-btn')}>💳 신용카드</button>
+                            <button className="pay-btn barcode-option inactive-item">📱 바코드</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx === (isAdvanced ? 5 : 4) && (
+                      <div className="kiosk-insert-card-view">
+                        <h3>신용카드를 넣어주세요</h3>
+                        <p>카드 투입구에 카드를 꽂아주세요.</p>
+                        <div id="card-insert-zone" className={`card-insert-zone ${currentStep.targetId === 'card-insert-zone' && !insertedCard ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('card-insert-zone')}>
+                          {insertedCard
+                            ? <div className="card-inserted-animation">💳 카드가 투입되었습니다!</div>
+                            : <div className="card-insert-prompt"><span className="card-arrow-down">⬇️</span><span>여기를 눌러 카드 투입하기</span></div>
+                          }
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx === completeStepIdx && (
+                      <div className="kiosk-success-view">
+                        <div className="success-icon">🎉</div>
+                        <h3>주문이 완료되었습니다!</h3>
+                        <div className="order-number-card">
+                          <p className="order-number-title">나의 대기 번호</p>
+                          <p className="order-number">104번</p>
+                        </div>
+                        <p className="kiosk-receipt-info">영수증이 발급 중입니다.<br /><strong style={{color:'#FF6F61'}}>신용카드</strong>를 잊지 말고 꼭 챙겨가세요!</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ── 2. 카카오톡 ── */}
+              {tutorialId === 'kakaotalk' && (
+                <div className="phone-frame">
+                  <div className="phone-screen-header"><span>09:41</span><span>⚡ LTE</span></div>
+                  <div className="kakao-app-content">
+                    <div style={{background:'rgba(255,255,255,0.95)',padding:'5px 8px',fontSize:'11px',fontWeight:'bold',color:'#dc2626',textAlign:'center',borderBottom:'1px solid #cbd5e1'}}>
+                      ⚠️ 실제 메시지가 전송되지 않는 학습용 시뮬레이션입니다.
+                    </div>
+                    {currentStepIdx === 0 && (
+                      <div className="kakao-friend-list">
+                        <div className="kakao-title-bar"><h2>친구</h2></div>
+                        <div className="my-profile-row">
+                          <span className="profile-img">👵</span>
+                          <div><h4>나 (이옥순)</h4></div>
+                        </div>
+                        <div className="friends-section">
+                          <p className="section-title">가족 (1)</p>
+                          <div id="friend-daughter" className={`friend-row-item ${currentStep.targetId === 'friend-daughter' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('friend-daughter')}>
+                            <span className="profile-img">👧</span>
+                            <div className="friend-info"><h4>딸 김지은</h4></div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx === 1 && (
+                      <div className="kakao-profile-detail-overlay">
+                        <div className="profile-modal">
+                          <button className="profile-close-btn" onClick={handlePrevStep}>✕</button>
+                          <div className="profile-main-info">
+                            <span className="big-profile-img">👧</span>
+                            <h3>딸 김지은</h3>
+                          </div>
+                          <div className="profile-actions-row">
+                            <button id="chat-start-btn" className={`profile-action-btn ${currentStep.targetId === 'chat-start-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('chat-start-btn')}>💬 1:1 채팅</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {currentStepIdx >= 2 && (
+                      <div className="kakao-chat-room">
+                        <div className="chat-header-bar">
+                          <button className="chat-back-btn" onClick={handlePrevStep}>◀</button>
+                          <h3>딸 김지은</h3>
+                        </div>
+                        <div className="chat-messages-container">
+                          {kakaoChatList.map((msg, index) => (
+                            <div key={index} className={`chat-bubble-row ${msg.sender}`}>
+                              <div className="bubble-content-box"><p className="bubble-text">{msg.text}</p></div>
+                            </div>
+                          ))}
+                        </div>
+                        {currentStepIdx === 2 && (
+                          <div style={{display:'flex',gap:'6px',overflowX:'auto',padding:'8px 10px',background:'#f1f5f9',borderTop:'1px solid #e2e8f0'}}>
+                            {KAKAO_PROMPTS.map((p, idx) => (
+                              <button key={idx} style={{flexShrink:0,background:'#fff',border:'1px solid #cbd5e1',borderRadius:'20px',padding:'6px 12px',fontSize:'13px',fontWeight:'bold',cursor:'pointer',whiteSpace:'nowrap'}}
+                                onClick={() => {
+                                  setKakaoInputValue(p);
+                                  handleSimulatorInteraction('input-box');
+                                }}>
+                                {p}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {currentStepIdx >= 2 && currentStepIdx <= 3 && (
+                          <div className="chat-input-toolbar">
+                            <input
+                              id="input-box"
+                              type="text"
+                              className={`chat-fake-input ${currentStep.targetId === 'input-box' && !kakaoInputValue ? 'pulse-target' : ''}`}
+                              style={{border:'1px solid #cbd5e1',borderRadius:'20px',padding:'8px 12px',fontSize:'13px',fontWeight:'bold',flex:1,outline:'none',background:'white',color:'#1e293b'}}
+                              value={kakaoInputValue}
+                              placeholder="여기를 눌러 직접 입력하거나 위의 문구를 누르세요"
+                              onChange={(e) => {
+                                setKakaoInputValue(e.target.value);
+                                if (currentStepIdx === 2 && e.target.value.trim().length > 0) {
+                                  handleSimulatorInteraction('input-box');
+                                }
+                              }}
+                              onClick={() => { if (currentStepIdx === 2) handleSimulatorInteraction('input-box'); }}
+                            />
+                            <button id="send-btn" className={`chat-send-btn ${currentStep.targetId === 'send-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('send-btn')} disabled={!kakaoInputValue}>전송</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ── 3. AI 비서 ── */}
+              {tutorialId === 'ai_assistant' && (
+                <div className="phone-frame" style={{height:'auto',minHeight:'480px'}}>
+                  <div className="phone-screen-header"><span>09:41</span><span>⚡ LTE</span></div>
+                  <div className="ai-app-content">
+                    <div className="ai-agent-header">
+                      <span className="bot-avatar">🤖</span>
+                      <div><h3>든든 비서</h3></div>
+                    </div>
+
+                    {/* AI 주의사항 경고 카드 (3단계) */}
+                    {currentStepIdx === 2 && (
+                      <div style={{background:'#fffbeb',border:'3px solid #f59e0b',borderRadius:'16px',padding:'16px',margin:'12px',textAlign:'left'}}>
+                        <h4 style={{color:'#b45309',fontSize:'15px',fontWeight:'900',marginBottom:'8px'}}>⚠️ 똑똑한 AI 비서 사용 약속!</h4>
+                        <p style={{fontSize:'13px',fontWeight:'bold',color:'#78350f',lineHeight:'1.55',marginBottom:'12px'}}>
+                          1. AI는 그럴듯하지만 <strong>완전히 잘못된 정보</strong>를 진짜처럼 말할 수 있습니다 (환각 현상).<br/>
+                          2. 건강·약·금융 등 중요한 내용은 뉴스·병원·은행 등에서 <strong>꼭 한 번 더 확인</strong>해야 합니다.
+                        </p>
+                        <button
+                          id="ai-limit-confirm-btn"
+                          className={`senior-btn btn-warning btn-medium ${!stepSuccess ? 'pulse-target' : ''}`}
+                          style={{width:'100%'}}
+                          onClick={() => handleSimulatorInteraction('ai-limit-confirm-btn')}
+                        >
+                          📝 다 읽고 약속합니다
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="ai-conversation-scroll" style={{maxHeight:'220px'}}>
+                      {aiHistory.length === 0
+                        ? <div className="ai-greeting-intro"><p>인공지능 비서 <strong>든든이</strong>입니다.</p><p>아래 마이크 버튼을 누르거나 질문 카드를 선택하세요.</p></div>
+                        : <div className="ai-chat-history">
+                            {aiHistory.map((chat, idx) => (
+                              <div key={idx} className={`ai-bubble-row ${chat.type}`}>
+                                <div className="ai-bubble-box" style={{whiteSpace:'pre-line'}}><p className="ai-bubble-text">{chat.text}</p></div>
+                              </div>
+                            ))}
+                          </div>
+                      }
+                      {isListening && <div className="listening-spinner-box"><div className="ripple-mic-pulse">🎤</div></div>}
+                    </div>
+
+                    {currentStepIdx === 0 && (
+                      <div className="ai-mic-trigger-pane">
+                        <button id="mic-btn" className={`large-mic-btn ${currentStep.targetId === 'mic-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('mic-btn')}>🎤 말하기 시작</button>
+                      </div>
+                    )}
+                    {currentStepIdx === 1 && (
+                      <div className="ai-question-suggestion-box">
+                        <button id="question-weather" className={`suggestion-card-btn ${currentStep.targetId === 'question-weather' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('question-weather')}>☀️ "오늘 날씨 어때?" 물어보기</button>
+                      </div>
+                    )}
+                    {currentStepIdx === 3 && (
+                      <div className="ai-next-guidance-pane">
+                        <button id="next-btn-step" className={`confirm-step-btn ${currentStep.targetId === 'next-btn-step' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('next-btn-step')}>확인 완료</button>
+                      </div>
+                    )}
+
+                    {/* 5단계: 심화 체험 카드 */}
+                    {currentStepIdx === 4 && (
+                      <div style={{padding:'12px',background:'#eff6ff',borderTop:'2px solid #bfdbfe'}}>
+                        <h4 style={{fontSize:'14px',fontWeight:'800',marginBottom:'10px',color:'#1e3a8a',textAlign:'left'}}>🌟 AI 비서 다양하게 활용해보기 (체험)</h4>
+                        <div style={{display:'flex',flexDirection:'column',gap:'8px'}}>
+                          {AI_EXPERIENCES.map((exp) => (
+                            <button key={exp.id}
+                              style={{background:'white',border:'1px solid #bfdbfe',borderRadius:'12px',padding:'10px 12px',fontSize:'13px',fontWeight:'bold',textAlign:'left',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center'}}
+                              onClick={() => handleAiExperience(exp)}
+                            >
+                              <span>{exp.title}</span>
+                              <span style={{color:'#2563eb',flexShrink:0}}>체험 ➔</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ── 4. 모바일 금융 ── */}
+              {tutorialId === 'finance' && (
+                <div className="phone-frame">
+                  <div className="phone-screen-header" style={{background:'#1D2D50'}}><span style={{color:'#fff'}}>09:41</span></div>
+                  <div className="finance-app-content">
+                    <div className="finance-app-header"><h3>🏦 한걸음 안전은행</h3></div>
+                    <div className="finance-main-body">
+                      {currentStepIdx === 0 && (
+                        <div className="finance-main-dashboard">
+                          <div className="finance-balance-card"><p>이옥순 님의 통장 잔액</p><h2>154,000원</h2></div>
+                          <button id="transfer-main-btn" className={`finance-action-hero ${currentStep.targetId === 'transfer-main-btn' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('transfer-main-btn')}>💸 돈 보내기 (송금)</button>
+                        </div>
+                      )}
+                      {currentStepIdx === 1 && (
+                        <div className="finance-bank-selection">
+                          <h4>어느 은행으로 돈을 보낼까요?</h4>
+                          <div className="bank-grid">
+                            <button id="bank-korea" className={`bank-card-item ${currentStep.targetId === 'bank-korea' && !stepSuccess ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('bank-korea')}>🏦 한국은행</button>
+                          </div>
+                        </div>
+                      )}
+                      {currentStepIdx === 2 && (
+                        <div className="finance-account-input-pane">
+                          <h4>받을 계좌번호를 입력해 주세요</h4>
+                          <div id="account-input" className={`account-input-box ${currentStep.targetId === 'account-input' && !financeAccount ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('account-input')}>{financeAccount || '계좌번호를 터치하여 입력하세요'}</div>
+                        </div>
+                      )}
+                      {currentStepIdx === 3 && (
+                        <div className="finance-amount-input-pane">
+                          <div className="recipient-tag">받는 이: 딸 김지은</div>
+                          <div className="amount-input-display">{financeAmount ? `${financeAmount} 원` : '금액을 선택해 주세요'}</div>
+                          <div className="amount-quick-buttons">
+                            <button id="amount-50k" className={`amt-shortcut ${currentStep.targetId === 'amount-50k' && !financeAmount ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('amount-50k')}>5만 원</button>
+                          </div>
+                        </div>
+                      )}
+                      {currentStepIdx === 4 && (
+                        <div className="finance-password-input-pane">
+                          <h4>송금 비밀번호를 입력해 주세요</h4>
+                          <div className="password-dots-row">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                              <div key={idx} className={`pass-dot ${idx < financePasswordLength ? 'filled' : ''}`}></div>
+                            ))}
+                          </div>
+                          <div className="large-keypad-grid">
+                            <button id="keypad-1" className={`keypad-key ${currentStep.targetId === 'keypad-1' && financePasswordLength === 0 ? 'pulse-target' : ''}`} onClick={() => handleSimulatorInteraction('keypad-1')}>1</button>
+                          </div>
+                        </div>
+                      )}
+                      {currentStepIdx === 5 && (
+                        <div className="finance-success-pane">
+                          <span className="success-badge-badge">✔️ 송금완료</span>
+                          <h3>성공적으로 송금했습니다!</h3>
+                          <div className="transfer-receipt">
+                            <div className="receipt-row"><span>받은 이</span><span>딸 김지은</span></div>
+                            <div className="receipt-row"><span>금액</span><strong>50,000원</strong></div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </div>
+
+          <div className="tutorial-controllers-row" style={{display:'flex',gap:'10px',marginTop:'16px'}}>
+            <Button variant="secondary" onClick={handlePrevStep} disabled={currentStepIdx === 0}>이전 단계</Button>
+            <Button variant="warning" onClick={handleReplayInstruction}>다시 보기 ↺</Button>
+            {currentStepIdx === totalSteps - 1 && (
+              <Button variant={stepSuccess ? 'success' : 'secondary'} onClick={handleNextStep} disabled={!stepSuccess}>
+                학습 마치기 ✔
+              </Button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+
+
+
+
+    // ==========================================
+    // APP CONTAINER: App.jsx
+    // ==========================================
+    function App() {
+      const [currentTab, setCurrentTab] = useState('home');
+      const [activeTutorialId, setActiveTutorialId] = useState(null);
+      const [audioEnabled, setAudioEnabled] = useState(true);
+
+      useEffect(() => {
+        const savedAudio = localStorage.getItem('digital_step_audio_enabled');
+        if (savedAudio !== null) setAudioEnabled(savedAudio === 'true');
+      }, []);
+
+      const toggleAudio = () => {
+        const newVal = !audioEnabled;
+        setAudioEnabled(newVal);
+        localStorage.setItem('digital_step_audio_enabled', String(newVal));
+        if (newVal && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance("음성 안내가 켜졌습니다.");
+          u.lang = 'ko-KR';
+          window.speechSynthesis.speak(u);
+        }
+      };
+
+      const handleStartTutorial = (id) => {
+        setActiveTutorialId(id);
+        setCurrentTab('home');
+      };
+
+      const handleBackToHome = () => {
+        if (activeTutorialId) {
+          if (window.confirm('연습을 중단하고 첫 화면으로 돌아가시겠습니까?')) {
+            setActiveTutorialId(null);
+          }
+        } else {
+          setCurrentTab('home');
+        }
+      };
+
+      const handleGoHome = () => {
+        if (activeTutorialId) {
+          if (window.confirm('연습을 중단하고 첫 화면으로 돌아가시겠습니까?')) {
+            setActiveTutorialId(null);
+            setCurrentTab('home');
+          }
+        } else {
+          setCurrentTab('home');
+        }
+      };
+
+      const handleTutorialComplete = () => {
+        alert('🎉 축하합니다! 학습을 멋지게 완료하셨습니다. 기록실로 이동합니다.');
+        setActiveTutorialId(null);
+        setCurrentTab('history');
+      };
+
+      const renderActiveScreen = () => {
+        if (activeTutorialId) {
+          return (
+            <TutorialScreen 
+              tutorialId={activeTutorialId} 
+              onComplete={handleTutorialComplete} 
+              audioEnabled={audioEnabled}
+            />
+          );
+        }
+        switch (currentTab) {
+          case 'home': return <HomeScreen onStartTutorial={handleStartTutorial} />;
+          case 'history': return <HistoryScreen onStartTutorial={handleStartTutorial} />;
+          case 'help': return <HelpScreen />;
+          default: return <HomeScreen onStartTutorial={handleStartTutorial} />;
+        }
+      };
+
+      return (
+        <div className="app-container">
+          <Header 
+            currentScreen={activeTutorialId ? 'tutorial' : currentTab} 
+            onBack={handleBackToHome}
+            audioEnabled={audioEnabled}
+            toggleAudio={toggleAudio}
+          />
+          <main className="screen-scroll-area">
+            {renderActiveScreen()}
+          </main>
+          <BottomNavigation 
+            currentTab={activeTutorialId ? 'home' : currentTab} 
+            setTab={setCurrentTab} 
+            onGoHome={handleGoHome}
+          />
+        </div>
+      );
+    }
+
+    // Mount to root DOM
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
